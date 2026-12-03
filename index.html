@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Appointment Booking System - By Reshoketswe Rammutla</title>
+<style>
+  body{font-family:Arial,sans-serif;background:#f0f4f8;margin:0;padding:20px}
+  .box{max-width:620px;margin:auto;background:white;padding:20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+  h1{text-align:center;color:#0f766e;margin-bottom:2px} .sub{text-align:center;color:#555;margin-top:0}
+  h2{color:#0f766e;margin-top:28px}
+  label{display:block;margin:10px 0 4px;font-weight:bold}
+  input,select{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}
+  button{width:100%;padding:12px;margin-top:12px;background:#0f766e;color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer}
+  button.secondary{background:#334155}
+  .card{border:1px solid #e2e8f0;padding:12px;border-radius:8px;margin:8px 0}
+  .ok{color:green;font-weight:bold} .err{color:red;font-weight:bold}
+  .badge{background:#dcfce7;padding:2px 8px;border-radius:20px;font-size:12px}
+  .badge-cancel{background:#fee2e2}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🏥 Appointment Booking System</h1>
+  <p class="sub">For South African clinics, pharmacies & admin offices<br>Built by Reshoketswe Rammutla • Based on real admin experience at Dis-Chem Pharmacy</p>
+
+  <h2>1. Book Appointment</h2>
+  <label>Service</label>
+  <select id="service">
+    <option>Baby Clinic - R150</option>
+    <option>Blood Pressure Check - R80</option>
+    <option>Flu Vaccine - R250</option>
+    <option>General Consultation - R300</option>
+    <option>Admin / Paperwork Help - R200</option>
+  </select>
+  <label>Date (YYYY-MM-DD)</label><input id="date" type="date">
+  <label>Time (HH:MM 24h e.g. 14:30)</label><input id="time" type="time">
+  <label>Client Name</label><input id="name" placeholder="e.g. Pabi">
+  <label>Phone (e.g. 082 123 4567)</label><input id="phone" placeholder="082 123 4567">
+  <button onclick="book()">Book Appointment</button>
+  <p id="msg"></p>
+
+  <h2>2. View Appointments for a Day</h2>
+  <label>Enter date to view</label><input id="viewDate" type="date">
+  <button class="secondary" onclick="viewDay()">View That Day</button>
+  <div id="list"></div>
+
+  <h2>3. Cancel Appointment</h2>
+  <label>Date</label><input id="cDate" type="date">
+  <label>Time</label><input id="cTime" type="time">
+  <label>Client Name</label><input id="cName" placeholder="Exact name">
+  <button class="secondary" onclick="cancelAppt()">Cancel Appointment</button>
+  <p id="cMsg"></p>
+
+  <h2>4. Daily Summary</h2>
+  <button class="secondary" onclick="summary()">Show Summary</button>
+  <div id="summary"></div>
+
+  <h2>All Appointments</h2>
+  <div id="all"></div>
+  <button class="secondary" onclick="exportCSV()">⬇ Download as CSV (like appointments.csv)</button>
+</div>
+
+<script>
+let bookings = JSON.parse(localStorage.getItem('bookings')||'[]');
+function save(){localStorage.setItem('bookings',JSON.stringify(bookings)); renderAll();}
+function book(){
+  let s=service.value, d=date.value, t=time.value, n=name.value.trim(), p=phone.value.trim();
+  if(!d||!t||!n){msg.innerHTML='<span class="err">❌ Fill Date, Time and Client Name</span>';return;}
+  if(bookings.find(b=>b.Date===d && b.Time===t && b.Status==="Booked")){
+    msg.innerHTML=`<span class="err">❌ Sorry, ${d} at ${t} is already booked. Please choose another time.</span>`;return;
+  }
+  bookings.push({Date:d,Time:t,"Client Name":n,Phone:p,Service:s,Status:"Booked"});
+  save();
+  msg.innerHTML=`<span class="ok">✅ Booked! ${n} - ${s} on ${d} at ${t}</span>`;
+}
+function viewDay(){
+  let d=viewDate.value;
+  let day=bookings.filter(b=>b.Date===d && b.Status==="Booked").sort((a,b)=>a.Time.localeCompare(b.Time));
+  list.innerHTML = day.length ? `<b>Appointments for ${d}</b>`+day.map(b=>`<div class="card">${b.Time} - ${b["Client Name"]} | ${b.Service} | ${b.Phone}</div>`).join('') : `No appointments on ${d}`;
+}
+function cancelAppt(){
+  let d=cDate.value, t=cTime.value, n=cName.value.trim().toLowerCase();
+  let found=bookings.find(b=>b.Date===d && b.Time===t && b["Client Name"].toLowerCase()===n && b.Status==="Booked");
+  if(found){found.Status="Cancelled"; save(); cMsg.innerHTML='<span class="ok">✅ Appointment cancelled.</span>';}
+  else cMsg.innerHTML='<span class="err">❌ Not found. Check date, time and name.</span>';
+}
+function summary(){
+  let booked=bookings.filter(b=>b.Status==="Booked");
+  let cancelled=bookings.length-booked.length;
+  let next=[...booked].sort((a,b)=>(a.Date+a.Time).localeCompare(b.Date+b.Time)).slice(0,5);
+  summary.innerHTML=`<div class="card"><b>--- Summary ---</b><br>Total Booked: ${booked.length}<br>Total Cancelled: ${cancelled}<br><br><b>Next 5 Upcoming:</b><br>${next.map(b=>`${b.Date} ${b.Time} - ${b["Client Name"]} - ${b.Service}`).join('<br>')||'None'}</div>`;
+}
+function renderAll(){
+  all.innerHTML = bookings.length ? [...bookings].sort((a,b)=>(a.Date+a.Time).localeCompare(b.Date+b.Time)).map(b=>`<div class="card">${b.Date} ${b.Time} - <b>${b["Client Name"]}</b> - ${b.Service}<br>${b.Phone} - <span class="badge ${b.Status==='Cancelled'?'badge-cancel':''}">${b.Status}</span></div>`).join('') : 'No bookings yet.';
+}
+function exportCSV(){
+  let rows=[["Date","Time","Client Name","Phone","Service","Status"],...bookings.map(b=>[b.Date,b.Time,b["Client Name"],b.Phone,b.Service,b.Status])];
+  let csv=rows.map(r=>r.join(",")).join("\n");
+  let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='appointments.csv'; a.click();
+}
+renderAll();
+</script>
+</body>
+</html>
